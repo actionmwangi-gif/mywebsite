@@ -1,0 +1,560 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Global Helpers ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isVerified() && request.auth.uid == uid;
+    }
+
+    function isAdmin() {
+      return isVerified() && request.auth.token.email == 'actionmwangi@gmail.com';
+    }
+
+    // --- Validation Blueprints (Anti-Update-Gap) ---
+    function isValidVideo(data) {
+      return data.keys().hasAll([
+          'title', 'description', 'speaker', 'category', 'series',
+          'sourceType', 'videoUrl', 'thumbnailUrl', 'duration',
+          'serviceDate', 'visibility', 'featured', 'amenCount',
+          'authorUid', 'authorName', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'title', 'description', 'speaker', 'category', 'series',
+          'sourceType', 'videoUrl', 'thumbnailUrl', 'duration',
+          'serviceDate', 'visibility', 'featured', 'amenCount',
+          'authorUid', 'authorName', 'createdAt', 'updatedAt'
+        ])
+        && data.title is string && data.title.size() >= 2 && data.title.size() <= 140
+        && data.description is string && data.description.size() <= 2000
+        && data.speaker is string && data.speaker.size() >= 2 && data.speaker.size() <= 100
+        && data.category in [
+          'Sunday Service', 'Praise & Worship', 'Youth Fellowship',
+          'Bible Study', 'Crusade & Revival', 'Testimonies'
+        ]
+        && data.series is string && data.series.size() <= 100
+        && data.sourceType in ['youtube', 'vimeo', 'direct', 'uploaded']
+        && data.videoUrl is string && data.videoUrl.size() >= 5 && data.videoUrl.size() <= 500
+        && data.thumbnailUrl is string && data.thumbnailUrl.size() <= 500
+        && data.duration is string && data.duration.size() >= 1 && data.duration.size() <= 20
+        && data.serviceDate is string && data.serviceDate.size() >= 4 && data.serviceDate.size() <= 30
+        && data.visibility in ['published', 'draft']
+        && data.featured is bool
+        && data.amenCount is int && data.amenCount >= 0
+        && data.authorUid is string && isValidId(data.authorUid)
+        && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 100
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidVideoComment(data) {
+      return data.keys().hasAll(['text', 'authorUid', 'authorName', 'authorPhoto', 'createdAt'])
+        && data.keys().hasOnly(['text', 'authorUid', 'authorName', 'authorPhoto', 'createdAt'])
+        && data.text is string && data.text.size() >= 1 && data.text.size() <= 600
+        && data.authorUid is string && isValidId(data.authorUid) && data.authorUid == request.auth.uid
+        && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 80
+        && data.authorPhoto is string && data.authorPhoto.size() <= 400
+        && data.createdAt is timestamp;
+    }
+
+    function isValidVideoAmen(data, uid) {
+      return data.keys().hasAll(['uid', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'createdAt'])
+        && data.uid is string && isValidId(data.uid) && data.uid == uid
+        && data.createdAt is timestamp;
+    }
+
+    function isValidAnnouncement(data) {
+      return data.keys().hasAll([
+          'title', 'body', 'type', 'eventDate', 'eventTime',
+          'location', 'pinned', 'visibility', 'rsvpCount',
+          'authorUid', 'authorName', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'title', 'body', 'type', 'eventDate', 'eventTime',
+          'location', 'photoUrl', 'pinned', 'visibility', 'rsvpCount',
+          'authorUid', 'authorName', 'createdAt', 'updatedAt'
+        ])
+        && data.title is string && data.title.size() >= 2 && data.title.size() <= 140
+        && data.body is string && data.body.size() >= 2 && data.body.size() <= 2000
+        && data.type in ['Upcoming Event', 'Announcement', 'Service Schedule', 'Ministry Update']
+        && data.eventDate is string && data.eventDate.size() <= 40
+        && data.eventTime is string && data.eventTime.size() <= 40
+        && data.location is string && data.location.size() <= 160
+        && (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 500))
+        && data.pinned is bool
+        && data.visibility in ['published', 'draft']
+        && data.rsvpCount is int && data.rsvpCount >= 0
+        && data.authorUid is string && isValidId(data.authorUid)
+        && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 100
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAnnouncementRsvp(data, uid) {
+      return data.keys().hasAll(['uid', 'attendeeName', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'attendeeName', 'createdAt'])
+        && data.uid is string && isValidId(data.uid) && data.uid == uid
+        && data.attendeeName is string && data.attendeeName.size() >= 1 && data.attendeeName.size() <= 100
+        && data.createdAt is timestamp;
+    }
+
+    function isValidSiteConfig(data) {
+      return data.keys().hasAll([
+          'heroKicker', 'heroTitle', 'heroSubtitle', 'sundaySummary',
+          'midweekSummary', 'aboutTitle', 'aboutBody1', 'aboutBody2', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'heroKicker', 'heroTitle', 'heroSubtitle', 'sundaySummary',
+          'midweekSummary', 'aboutTitle', 'aboutBody1', 'aboutBody2',
+          'heroPhotoUrl', 'logoUrl', 'updatedAt'
+        ])
+        && data.heroKicker is string && data.heroKicker.size() >= 2 && data.heroKicker.size() <= 120
+        && data.heroTitle is string && data.heroTitle.size() >= 2 && data.heroTitle.size() <= 140
+        && data.heroSubtitle is string && data.heroSubtitle.size() >= 2 && data.heroSubtitle.size() <= 600
+        && data.sundaySummary is string && data.sundaySummary.size() >= 1 && data.sundaySummary.size() <= 80
+        && data.midweekSummary is string && data.midweekSummary.size() >= 1 && data.midweekSummary.size() <= 80
+        && data.aboutTitle is string && data.aboutTitle.size() >= 2 && data.aboutTitle.size() <= 140
+        && data.aboutBody1 is string && data.aboutBody1.size() >= 2 && data.aboutBody1.size() <= 1000
+        && data.aboutBody2 is string && data.aboutBody2.size() <= 1000
+        && (!('heroPhotoUrl' in data) || (data.heroPhotoUrl is string && data.heroPhotoUrl.size() <= 500))
+        && (!('logoUrl' in data) || (data.logoUrl is string && data.logoUrl.size() <= 500))
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMpesaConfig(data) {
+      return data.keys().hasAll([
+          'enabled', 'stkEnabled', 'mode', 'businessNumber', 'accountFormat',
+          'treasuryNote', 'sectionKicker', 'sectionTitle', 'sectionSubtitle',
+          'purposes', 'amountPresets', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'enabled', 'stkEnabled', 'mode', 'businessNumber', 'accountFormat',
+          'treasuryNote', 'sectionKicker', 'sectionTitle', 'sectionSubtitle',
+          'purposes', 'amountPresets', 'updatedAt'
+        ])
+        && data.enabled is bool
+        && data.stkEnabled is bool
+        && data.mode in ['paybill', 'till', 'pochi']
+        && data.businessNumber is string && data.businessNumber.size() <= 24
+        && data.accountFormat is string && data.accountFormat.size() <= 80
+        && data.treasuryNote is string && data.treasuryNote.size() <= 300
+        && data.sectionKicker is string && data.sectionKicker.size() >= 1 && data.sectionKicker.size() <= 80
+        && data.sectionTitle is string && data.sectionTitle.size() >= 2 && data.sectionTitle.size() <= 120
+        && data.sectionSubtitle is string && data.sectionSubtitle.size() <= 400
+        && data.purposes is list && data.purposes.size() >= 1 && data.purposes.size() <= 12
+        && data.amountPresets is list && data.amountPresets.size() >= 1 && data.amountPresets.size() <= 9
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidServiceItem(data) {
+      return data.keys().hasAll(['day', 'time', 'focus', 'sortOrder', 'active', 'updatedAt'])
+        && data.keys().hasOnly(['day', 'time', 'focus', 'sortOrder', 'active', 'updatedAt'])
+        && data.day is string && data.day.size() >= 2 && data.day.size() <= 80
+        && data.time is string && data.time.size() >= 2 && data.time.size() <= 80
+        && data.focus is string && data.focus.size() >= 2 && data.focus.size() <= 160
+        && data.sortOrder is int && data.sortOrder >= 0 && data.sortOrder <= 50
+        && data.active is bool
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPrayerRequest(data) {
+      return data.keys().hasAll([
+          'title', 'message', 'category', 'requesterName', 'contactInfo',
+          'isAnonymous', 'visibility', 'status', 'prayerCount', 'authorUid',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'title', 'message', 'category', 'requesterName', 'contactInfo',
+          'isAnonymous', 'visibility', 'status', 'prayerCount', 'authorUid',
+          'createdAt', 'updatedAt'
+        ])
+        && data.title is string && data.title.size() >= 2 && data.title.size() <= 120
+        && data.message is string && data.message.size() >= 5 && data.message.size() <= 1200
+        && data.category in [
+          'Healing', 'Family & Marriage', 'Guidance', 'Provision & Work',
+          'Thanksgiving', 'Spiritual Growth', 'Community'
+        ]
+        && data.requesterName is string && data.requesterName.size() >= 1 && data.requesterName.size() <= 80
+        && data.contactInfo is string && data.contactInfo.size() <= 80
+        && data.isAnonymous is bool
+        && data.visibility in ['public', 'private']
+        && (data.visibility == 'private' || data.contactInfo.size() == 0)
+        && data.status in ['open', 'answered']
+        && data.prayerCount is int && data.prayerCount >= 0
+        && data.authorUid is string && data.authorUid.size() <= 128
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPrayerMarker(data, uid) {
+      return data.keys().hasAll(['uid', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'createdAt'])
+        && data.uid is string && isValidId(data.uid) && data.uid == uid
+        && data.createdAt is timestamp;
+    }
+
+    function isValidMinistry(data) {
+      return data.keys().hasAll([
+          'name', 'summary', 'leaderName', 'meetingTime',
+          'location', 'sortOrder', 'active', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'name', 'summary', 'leaderName', 'meetingTime',
+          'location', 'photoUrl', 'sortOrder', 'active', 'updatedAt'
+        ])
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 80
+        && data.summary is string && data.summary.size() >= 5 && data.summary.size() <= 400
+        && data.leaderName is string && data.leaderName.size() <= 80
+        && data.meetingTime is string && data.meetingTime.size() <= 80
+        && data.location is string && data.location.size() <= 100
+        && (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 500))
+        && data.sortOrder is int && data.sortOrder >= 0 && data.sortOrder <= 30
+        && data.active is bool
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFellowshipMember(data) {
+      return data.keys().hasAll([
+          'fullName', 'role', 'phone', 'email', 'notes', 'joinedDate',
+          'ministryId', 'addedByUid', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'fullName', 'role', 'phone', 'email', 'notes', 'joinedDate',
+          'ministryId', 'addedByUid', 'createdAt', 'updatedAt'
+        ])
+        && data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 100
+        && data.role in [
+          'Member', 'Leader', 'Assistant Leader', 'Secretary', 'Treasurer', 'Coordinator'
+        ]
+        && data.phone is string && data.phone.size() <= 30
+        && data.email is string && data.email.size() <= 120
+        && data.notes is string && data.notes.size() <= 500
+        && data.joinedDate is string && data.joinedDate.size() <= 20
+        && data.ministryId is string && isValidId(data.ministryId)
+        && data.addedByUid is string && isValidId(data.addedByUid)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // --- Collection: /videos/{videoId} ---
+    match /videos/{videoId} {
+      allow get: if isValidId(videoId) && (existing().visibility == 'published' || isAdmin());
+      allow list: if existing().visibility == 'published' || isAdmin();
+
+      allow create: if isValidId(videoId)
+        && isAdmin()
+        && isValidVideo(incoming())
+        && incoming().authorUid == request.auth.uid
+        && incoming().amenCount == 0
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(videoId) && isValidVideo(incoming()) && (
+        // Tier 1 (Admin Edit): Modify video metadata & visibility
+        (
+          isAdmin()
+          && incoming().authorUid == existing().authorUid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'description', 'speaker', 'category', 'series',
+            'sourceType', 'videoUrl', 'thumbnailUrl', 'duration',
+            'serviceDate', 'visibility', 'featured', 'updatedAt'
+          ])
+        ) ||
+        // Tier 2 (Community Amen Action): Atomic +1 with /amens/{uid}
+        (
+          isVerified()
+          && existing().visibility == 'published'
+          && incoming().diff(existing()).affectedKeys().hasOnly(['amenCount', 'updatedAt'])
+          && incoming().amenCount == existing().amenCount + 1
+          && incoming().updatedAt == request.time
+          && !exists(/databases/$(database)/documents/videos/$(videoId)/amens/$(request.auth.uid))
+          && existsAfter(/databases/$(database)/documents/videos/$(videoId)/amens/$(request.auth.uid))
+        )
+      );
+
+      allow delete: if isValidId(videoId) && isAdmin();
+
+      // Subcollection: /videos/{videoId}/comments/{commentId}
+      match /comments/{commentId} {
+        allow get: if isValidId(videoId) && isValidId(commentId) && (
+          get(/databases/$(database)/documents/videos/$(videoId)).data.visibility == 'published' || isAdmin()
+        );
+        allow list: if isValidId(videoId) && (
+          get(/databases/$(database)/documents/videos/$(videoId)).data.visibility == 'published' || isAdmin()
+        );
+
+        allow create: if isValidId(videoId) && isValidId(commentId)
+          && isVerified()
+          && isValidVideoComment(incoming())
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/videos/$(videoId))
+          && get(/databases/$(database)/documents/videos/$(videoId)).data.visibility == 'published';
+
+        allow update: if false;
+        allow delete: if isValidId(videoId) && isValidId(commentId)
+          && (isOwner(existing().authorUid) || isAdmin());
+      }
+
+      // Subcollection: /videos/{videoId}/amens/{uid}
+      match /amens/{uid} {
+        allow get: if isValidId(videoId) && isValidId(uid) && isOwner(uid);
+        allow list: if false;
+        allow create: if isValidId(videoId) && isValidId(uid)
+          && isOwner(uid)
+          && isValidVideoAmen(incoming(), uid)
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/videos/$(videoId))
+          && get(/databases/$(database)/documents/videos/$(videoId)).data.visibility == 'published'
+          && getAfter(/databases/$(database)/documents/videos/$(videoId)).data.amenCount
+             == get(/databases/$(database)/documents/videos/$(videoId)).data.amenCount + 1;
+        allow update, delete: if false;
+      }
+    }
+
+    // --- Collection: /announcements/{announcementId} ---
+    match /announcements/{announcementId} {
+      allow get: if isValidId(announcementId) && (existing().visibility == 'published' || isAdmin());
+      allow list: if existing().visibility == 'published' || isAdmin();
+
+      allow create: if isValidId(announcementId)
+        && isAdmin()
+        && isValidAnnouncement(incoming())
+        && incoming().authorUid == request.auth.uid
+        && incoming().rsvpCount == 0
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(announcementId) && isValidAnnouncement(incoming()) && (
+        // Tier 1 (Admin Edit)
+        (
+          isAdmin()
+          && incoming().authorUid == existing().authorUid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'body', 'type', 'eventDate', 'eventTime',
+            'location', 'photoUrl', 'pinned', 'visibility', 'updatedAt'
+          ])
+        ) ||
+        // Tier 2 (Community RSVP Action): Atomic +1 with /rsvps/{uid}
+        (
+          isVerified()
+          && existing().visibility == 'published'
+          && incoming().diff(existing()).affectedKeys().hasOnly(['rsvpCount', 'updatedAt'])
+          && incoming().rsvpCount == existing().rsvpCount + 1
+          && incoming().updatedAt == request.time
+          && !exists(/databases/$(database)/documents/announcements/$(announcementId)/rsvps/$(request.auth.uid))
+          && existsAfter(/databases/$(database)/documents/announcements/$(announcementId)/rsvps/$(request.auth.uid))
+        )
+      );
+
+      allow delete: if isValidId(announcementId) && isAdmin();
+
+      // Subcollection: /announcements/{announcementId}/rsvps/{uid}
+      match /rsvps/{uid} {
+        allow get: if isValidId(announcementId) && isValidId(uid) && (isOwner(uid) || isAdmin());
+        allow list: if isValidId(announcementId) && isAdmin();
+        allow create: if isValidId(announcementId) && isValidId(uid)
+          && isOwner(uid)
+          && isValidAnnouncementRsvp(incoming(), uid)
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/announcements/$(announcementId))
+          && get(/databases/$(database)/documents/announcements/$(announcementId)).data.visibility == 'published'
+          && getAfter(/databases/$(database)/documents/announcements/$(announcementId)).data.rsvpCount
+             == get(/databases/$(database)/documents/announcements/$(announcementId)).data.rsvpCount + 1;
+        allow update, delete: if false;
+      }
+    }
+
+    // --- Collection: /siteConfig/{docId} ---
+    match /siteConfig/{docId} {
+      allow get: if isValidId(docId) && (docId == 'sanctuary' || docId == 'mpesa');
+      allow list: if false;
+      allow create: if isValidId(docId)
+        && isAdmin()
+        && incoming().updatedAt == request.time
+        && (
+          (docId == 'sanctuary' && isValidSiteConfig(incoming()))
+          || (docId == 'mpesa' && isValidMpesaConfig(incoming()))
+        );
+      allow update: if isValidId(docId)
+        && isAdmin()
+        && incoming().updatedAt == request.time
+        && (
+          (
+            docId == 'sanctuary'
+            && isValidSiteConfig(incoming())
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'heroKicker', 'heroTitle', 'heroSubtitle', 'sundaySummary',
+              'midweekSummary', 'aboutTitle', 'aboutBody1', 'aboutBody2',
+              'heroPhotoUrl', 'logoUrl', 'updatedAt'
+            ])
+          )
+          || (
+            docId == 'mpesa'
+            && isValidMpesaConfig(incoming())
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'enabled', 'stkEnabled', 'mode', 'businessNumber', 'accountFormat',
+              'treasuryNote', 'sectionKicker', 'sectionTitle', 'sectionSubtitle',
+              'purposes', 'amountPresets', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if false;
+    }
+
+    // --- Collection: /services/{serviceId} ---
+    match /services/{serviceId} {
+      allow get: if isValidId(serviceId) && (existing().active == true || isAdmin());
+      allow list: if existing().active == true || isAdmin();
+      allow create: if isValidId(serviceId)
+        && isAdmin()
+        && isValidServiceItem(incoming())
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(serviceId)
+        && isAdmin()
+        && isValidServiceItem(incoming())
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'day', 'time', 'focus', 'sortOrder', 'active', 'updatedAt'
+        ]);
+      allow delete: if isValidId(serviceId) && isAdmin();
+    }
+
+    // --- Collection: /prayerRequests/{requestId} ---
+    match /prayerRequests/{requestId} {
+      allow get: if isValidId(requestId) && (
+        existing().visibility == 'public'
+        || isAdmin()
+        || (existing().authorUid != '' && isOwner(existing().authorUid))
+      );
+      allow list: if existing().visibility == 'public' || isAdmin();
+
+      allow create: if isValidId(requestId)
+        && isValidPrayerRequest(incoming())
+        && incoming().status == 'open'
+        && incoming().prayerCount == 0
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          incoming().authorUid == ''
+          || (isSignedIn() && incoming().authorUid == request.auth.uid)
+        );
+
+      allow update: if isValidId(requestId) && isValidPrayerRequest(incoming()) && (
+        // Tier 1 (Admin Moderation): Mark answered/reopened only (never exposes private contactInfo)
+        (
+          isAdmin()
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+        ) ||
+        // Tier 2 (Community Prayer Action): Atomic +1 on public requests with /prayers/{uid}
+        (
+          isVerified()
+          && existing().visibility == 'public'
+          && incoming().diff(existing()).affectedKeys().hasOnly(['prayerCount', 'updatedAt'])
+          && incoming().prayerCount == existing().prayerCount + 1
+          && incoming().updatedAt == request.time
+          && !exists(/databases/$(database)/documents/prayerRequests/$(requestId)/prayers/$(request.auth.uid))
+          && existsAfter(/databases/$(database)/documents/prayerRequests/$(requestId)/prayers/$(request.auth.uid))
+        )
+      );
+
+      allow delete: if isValidId(requestId) && (
+        isAdmin()
+        || (existing().authorUid != '' && isOwner(existing().authorUid))
+      );
+
+      // Subcollection: /prayerRequests/{requestId}/prayers/{uid}
+      match /prayers/{uid} {
+        allow get: if isValidId(requestId) && isValidId(uid) && isOwner(uid);
+        allow list: if false;
+        allow create: if isValidId(requestId) && isValidId(uid)
+          && isOwner(uid)
+          && isValidPrayerMarker(incoming(), uid)
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/prayerRequests/$(requestId))
+          && get(/databases/$(database)/documents/prayerRequests/$(requestId)).data.visibility == 'public'
+          && getAfter(/databases/$(database)/documents/prayerRequests/$(requestId)).data.prayerCount
+             == get(/databases/$(database)/documents/prayerRequests/$(requestId)).data.prayerCount + 1;
+        allow update, delete: if false;
+      }
+    }
+
+    // --- Collection: /ministries/{ministryId} ---
+    match /ministries/{ministryId} {
+      allow get: if isValidId(ministryId) && (existing().active == true || isAdmin());
+      allow list: if existing().active == true || isAdmin();
+      allow create: if isValidId(ministryId)
+        && isAdmin()
+        && isValidMinistry(incoming())
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(ministryId)
+        && isAdmin()
+        && isValidMinistry(incoming())
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'summary', 'leaderName', 'meetingTime',
+          'location', 'photoUrl', 'sortOrder', 'active', 'updatedAt'
+        ]);
+      allow delete: if isValidId(ministryId) && isAdmin();
+
+      // Subcollection: /ministries/{ministryId}/members/{memberId} (Admin-only PII roster)
+      match /members/{memberId} {
+        allow get: if isValidId(ministryId) && isValidId(memberId) && isAdmin();
+        allow list: if isAdmin();
+
+        allow create: if isValidId(ministryId) && isValidId(memberId)
+          && isAdmin()
+          && isValidFellowshipMember(incoming())
+          && incoming().ministryId == ministryId
+          && incoming().addedByUid == request.auth.uid
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && existsAfter(/databases/$(database)/documents/ministries/$(ministryId));
+
+        allow update: if isValidId(ministryId) && isValidId(memberId)
+          && isAdmin()
+          && isValidFellowshipMember(incoming())
+          && incoming().ministryId == existing().ministryId
+          && incoming().addedByUid == existing().addedByUid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'fullName', 'role', 'phone', 'email', 'notes', 'joinedDate', 'updatedAt'
+          ]);
+
+        allow delete: if isValidId(ministryId) && isValidId(memberId) && isAdmin();
+      }
+    }
+  }
+}

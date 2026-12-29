@@ -1,0 +1,6 @@
+{
+  "name": "FGCK Shiloh Nakuru",
+  "description": "Official video gallery, sermon archive, and community events board for Full Gospel Churches of Kenya — Shiloh Sanctuary, Nakuru.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

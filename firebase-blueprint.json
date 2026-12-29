@@ -1,0 +1,560 @@
+{
+  "entities": {
+    "Video": {
+      "title": "Video",
+      "description": "A sermon, worship session, youth fellowship, or revival video posted for the FGCK Shiloh Nakuru community.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 140,
+          "description": "Title of the video or sermon."
+        },
+        "description": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 2000,
+          "description": "Sermon notes, scripture references, and summary."
+        },
+        "speaker": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100,
+          "description": "Preacher, worship leader, or ministry group."
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "Sunday Service",
+            "Praise & Worship",
+            "Youth Fellowship",
+            "Bible Study",
+            "Crusade & Revival",
+            "Testimonies"
+          ],
+          "description": "Ministry category for filtering."
+        },
+        "series": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 100,
+          "description": "Optional teaching series title."
+        },
+        "sourceType": {
+          "type": "string",
+          "enum": ["youtube", "vimeo", "direct", "uploaded"],
+          "description": "Media playback source type."
+        },
+        "videoUrl": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 500,
+          "description": "Streamable video URL or local uploaded stream path."
+        },
+        "thumbnailUrl": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 500,
+          "description": "Cover thumbnail image URL or generated sanctuary asset path."
+        },
+        "duration": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20,
+          "description": "Formatted video duration such as 42:15."
+        },
+        "serviceDate": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 30,
+          "description": "Date of the service or recording (YYYY-MM-DD)."
+        },
+        "visibility": {
+          "type": "string",
+          "enum": ["published", "draft"],
+          "description": "Publication visibility state."
+        },
+        "featured": {
+          "type": "boolean",
+          "description": "Whether this video is highlighted in the sanctuary hero spotlight."
+        },
+        "amenCount": {
+          "type": "integer",
+          "description": "Count of unique community Amen reactions."
+        },
+        "authorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the admin who posted the video."
+        },
+        "authorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Display name of the publisher."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last update."
+        }
+      },
+      "required": [
+        "title",
+        "description",
+        "speaker",
+        "category",
+        "series",
+        "sourceType",
+        "videoUrl",
+        "thumbnailUrl",
+        "duration",
+        "serviceDate",
+        "visibility",
+        "featured",
+        "amenCount",
+        "authorUid",
+        "authorName",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "VideoComment": {
+      "title": "VideoComment",
+      "description": "Community blessing, testimony, or comment on a published video.",
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 600,
+          "description": "Comment or prayerful reflection text."
+        },
+        "authorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the signed-in community member."
+        },
+        "authorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Display name of the commenter."
+        },
+        "authorPhoto": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 400,
+          "description": "Optional avatar URL."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of comment creation."
+        }
+      },
+      "required": ["text", "authorUid", "authorName", "authorPhoto", "createdAt"]
+    },
+    "VideoAmen": {
+      "title": "VideoAmen",
+      "description": "Unique Amen reaction record keyed by user UID under a video.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the community member."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the Amen reaction."
+        }
+      },
+      "required": ["uid", "createdAt"]
+    },
+    "Announcement": {
+      "title": "Announcement",
+      "description": "Church event, service schedule notice, or community announcement on the FGCK Shiloh Nakuru board.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 140,
+          "description": "Headline of the event or announcement."
+        },
+        "body": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 2000,
+          "description": "Detailed update, instructions, or scripture focus."
+        },
+        "type": {
+          "type": "string",
+          "enum": [
+            "Upcoming Event",
+            "Announcement",
+            "Service Schedule",
+            "Ministry Update"
+          ],
+          "description": "Classification of the board notice."
+        },
+        "eventDate": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 40,
+          "description": "Optional date string (YYYY-MM-DD)."
+        },
+        "eventTime": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 40,
+          "description": "Optional time window (e.g. 9:00 AM - 12:30 PM)."
+        },
+        "location": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 160,
+          "description": "Venue or campus details."
+        },
+        "photoUrl": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 500,
+          "description": "Optional photo URL or uploaded event image path."
+        },
+        "pinned": {
+          "type": "boolean",
+          "description": "Whether this notice is pinned at the top of the board."
+        },
+        "visibility": {
+          "type": "string",
+          "enum": ["published", "draft"],
+          "description": "Publication visibility state."
+        },
+        "rsvpCount": {
+          "type": "integer",
+          "description": "Count of members planning to attend or acknowledging the update."
+        },
+        "authorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the admin who posted the announcement."
+        },
+        "authorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Display name of the publisher."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last update."
+        }
+      },
+      "required": [
+        "title",
+        "body",
+        "type",
+        "eventDate",
+        "eventTime",
+        "location",
+        "pinned",
+        "visibility",
+        "rsvpCount",
+        "authorUid",
+        "authorName",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AnnouncementRsvp": {
+      "title": "AnnouncementRsvp",
+      "description": "Unique RSVP or attendance confirmation keyed by user UID under an announcement.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the community member."
+        },
+        "attendeeName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Display name of the member."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of confirmation."
+        }
+      },
+      "required": ["uid", "attendeeName", "createdAt"]
+    },
+    "SiteConfig": {
+      "title": "SiteConfig",
+      "description": "Editable sanctuary headline, summary, and about text for FGCK Shiloh Nakuru.",
+      "type": "object",
+      "properties": {
+        "heroKicker": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "heroTitle": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "heroSubtitle": { "type": "string", "minLength": 2, "maxLength": 600 },
+        "sundaySummary": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "midweekSummary": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "aboutTitle": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "aboutBody1": { "type": "string", "minLength": 2, "maxLength": 1000 },
+        "aboutBody2": { "type": "string", "minLength": 0, "maxLength": 1000 },
+        "heroPhotoUrl": { "type": "string", "minLength": 0, "maxLength": 500 },
+        "logoUrl": { "type": "string", "minLength": 0, "maxLength": 500 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "heroKicker",
+        "heroTitle",
+        "heroSubtitle",
+        "sundaySummary",
+        "midweekSummary",
+        "aboutTitle",
+        "aboutBody1",
+        "aboutBody2",
+        "updatedAt"
+      ]
+    },
+    "ServiceScheduleItem": {
+      "title": "ServiceScheduleItem",
+      "description": "Weekly worship or fellowship schedule row editable by the admin.",
+      "type": "object",
+      "properties": {
+        "day": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "time": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "focus": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "sortOrder": { "type": "integer" },
+        "active": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["day", "time", "focus", "sortOrder", "active", "updatedAt"]
+    },
+    "MpesaConfig": {
+      "title": "MpesaConfig",
+      "description": "Public Lipa na M-Pesa giving section configuration stored at /siteConfig/mpesa and editable only by the church admin.",
+      "type": "object",
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "stkEnabled": { "type": "boolean" },
+        "mode": { "type": "string", "enum": ["paybill", "till", "pochi"] },
+        "businessNumber": { "type": "string", "maxLength": 24 },
+        "accountFormat": { "type": "string", "maxLength": 80 },
+        "treasuryNote": { "type": "string", "maxLength": 300 },
+        "sectionKicker": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "sectionTitle": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "sectionSubtitle": { "type": "string", "maxLength": 400 },
+        "purposes": {
+          "type": "array",
+          "items": { "type": "string", "maxLength": 40 }
+        },
+        "amountPresets": {
+          "type": "array",
+          "items": { "type": "integer" }
+        },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "enabled",
+        "stkEnabled",
+        "mode",
+        "businessNumber",
+        "accountFormat",
+        "treasuryNote",
+        "sectionKicker",
+        "sectionTitle",
+        "sectionSubtitle",
+        "purposes",
+        "amountPresets",
+        "updatedAt"
+      ]
+    },
+    "PrayerRequest": {
+      "title": "PrayerRequest",
+      "description": "Public or private-to-pastor prayer request submitted by a member or visitor.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "message": { "type": "string", "minLength": 5, "maxLength": 1200 },
+        "category": {
+          "type": "string",
+          "enum": [
+            "Healing",
+            "Family & Marriage",
+            "Guidance",
+            "Provision & Work",
+            "Thanksgiving",
+            "Spiritual Growth",
+            "Community"
+          ]
+        },
+        "requesterName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "contactInfo": { "type": "string", "minLength": 0, "maxLength": 80 },
+        "isAnonymous": { "type": "boolean" },
+        "visibility": { "type": "string", "enum": ["public", "private"] },
+        "status": { "type": "string", "enum": ["open", "answered"] },
+        "prayerCount": { "type": "integer" },
+        "authorUid": { "type": "string", "minLength": 0, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "title",
+        "message",
+        "category",
+        "requesterName",
+        "contactInfo",
+        "isAnonymous",
+        "visibility",
+        "status",
+        "prayerCount",
+        "authorUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PrayerMarker": {
+      "title": "PrayerMarker",
+      "description": "Unique prayer marker per verified user per public prayer request.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "createdAt"]
+    },
+    "Ministry": {
+      "title": "Ministry",
+      "description": "Church fellowship group or ministry department editable by the sole admin.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "summary": { "type": "string", "minLength": 5, "maxLength": 400 },
+        "leaderName": { "type": "string", "minLength": 0, "maxLength": 80 },
+        "meetingTime": { "type": "string", "minLength": 0, "maxLength": 80 },
+        "location": { "type": "string", "minLength": 0, "maxLength": 100 },
+        "photoUrl": { "type": "string", "minLength": 0, "maxLength": 500 },
+        "sortOrder": { "type": "integer" },
+        "active": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "summary", "leaderName", "meetingTime", "location", "sortOrder", "active", "updatedAt"]
+    },
+    "FellowshipMember": {
+      "title": "FellowshipMember",
+      "description": "Private admin-only fellowship member record stored under a ministry subcollection.",
+      "type": "object",
+      "properties": {
+        "fullName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "role": {
+          "type": "string",
+          "enum": ["Member", "Leader", "Assistant Leader", "Secretary", "Treasurer", "Coordinator"]
+        },
+        "phone": { "type": "string", "minLength": 0, "maxLength": 30 },
+        "email": { "type": "string", "minLength": 0, "maxLength": 120 },
+        "notes": { "type": "string", "minLength": 0, "maxLength": 500 },
+        "joinedDate": { "type": "string", "minLength": 0, "maxLength": 20 },
+        "ministryId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "addedByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "fullName",
+        "role",
+        "phone",
+        "email",
+        "notes",
+        "joinedDate",
+        "ministryId",
+        "addedByUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/videos/{videoId}": {
+      "schema": { "$ref": "#/entities/Video" },
+      "description": "Posted sermon and worship videos for FGCK Shiloh Nakuru."
+    },
+    "/videos/{videoId}/comments/{commentId}": {
+      "schema": { "$ref": "#/entities/VideoComment" },
+      "description": "Community comments on a published video."
+    },
+    "/videos/{videoId}/amens/{uid}": {
+      "schema": { "$ref": "#/entities/VideoAmen" },
+      "description": "Unique Amen reaction marker per user per video."
+    },
+    "/announcements/{announcementId}": {
+      "schema": { "$ref": "#/entities/Announcement" },
+      "description": "FGCK Shiloh Nakuru events and announcements board."
+    },
+    "/announcements/{announcementId}/rsvps/{uid}": {
+      "schema": { "$ref": "#/entities/AnnouncementRsvp" },
+      "description": "Unique attendance RSVP marker per user per event."
+    },
+    "/siteConfig/{docId}": {
+      "schema": { "$ref": "#/entities/SiteConfig" },
+      "description": "Editable sanctuary headline, summary, and about text."
+    },
+    "/services/{serviceId}": {
+      "schema": { "$ref": "#/entities/ServiceScheduleItem" },
+      "description": "Editable weekly service schedule rows."
+    },
+    "/prayerRequests/{requestId}": {
+      "schema": { "$ref": "#/entities/PrayerRequest" },
+      "description": "Community prayer wall and private pastoral care requests."
+    },
+    "/prayerRequests/{requestId}/prayers/{uid}": {
+      "schema": { "$ref": "#/entities/PrayerMarker" },
+      "description": "Unique marker per verified user praying for a public request."
+    },
+    "/ministries/{ministryId}": {
+      "schema": { "$ref": "#/entities/Ministry" },
+      "description": "FGCK Shiloh Nakuru fellowship groups and ministry directory."
+    },
+    "/ministries/{ministryId}/members/{memberId}": {
+      "schema": { "$ref": "#/entities/FellowshipMember" },
+      "description": "Admin-only member roster for each fellowship group (contains private contact details)."
+    }
+  }
+}
